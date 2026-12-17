@@ -19,17 +19,15 @@ GROQ_API_KEY = get_config("GROQ_API_KEY")
 
 def get_ai_response(user_message, memories=None):
     if not GROQ_API_KEY:
-        return "Groq API key is missing."
+        return "Groq API key is missing. Please check Streamlit Secrets."
 
     memories = memories or []
-
     memory_context = "\n".join(str(item) for item in memories)
 
     prompt = f"""
-You are RecallIQ, an intelligent AI assistant
-with long-term memory.
+You are RecallIQ, an intelligent AI assistant with long-term memory.
 
-Use the following stored memories when relevant:
+Use these stored memories when relevant:
 
 {memory_context}
 
@@ -54,7 +52,6 @@ Instructions:
         )
 
         return response.choices[0].message.content
-except Exception as error:
-    st.error(f"Groq Error: {type(error).__name__}: {error}")
-    st.exception(error)
-    return f"AI response failed: {type(error).__name__}: {error}"
+
+    except Exception as error:
+        return f"AI response failed: {error}"
