@@ -1,26 +1,32 @@
-
 import os
+import streamlit as st
 from dotenv import load_dotenv
 from groq import Groq
 
-# Load environment variables
 load_dotenv()
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+def get_secret(name):
+    value = os.getenv(name)
+
+    if value:
+        return value
+
+    try:
+        return st.secrets[name]
+    except Exception:
+        return None
+
+
+GROQ_API_KEY = get_secret("GROQ_API_KEY")
 
 if not GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY is missing from your .env file")
+    raise ValueError("GROQ_API_KEY is missing")
 
-# Initialize Groq client
 client = Groq(api_key=GROQ_API_KEY)
 
 
 def get_ai_response(user_message, memories=None):
-    """
-    Generate an AI response using Groq
-    and relevant long-term memories.
-    """
-
     memories = memories or []
 
     memory_context = "\n".join(
@@ -49,10 +55,7 @@ Instructions:
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[
-                {
-                    "role": "user",
-                    "content": prompt
-                }
+                {"role": "user", "content": prompt}
             ],
             temperature=0.7,
             max_tokens=500

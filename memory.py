@@ -1,21 +1,34 @@
-
 import os
+import streamlit as st
 from dotenv import load_dotenv
 from hindsight_client import Hindsight
 
 load_dotenv()
 
-API_KEY = os.getenv("HINDSIGHT_API_KEY")
-BASE_URL = os.getenv("HINDSIGHT_BASE_URL")
-BANK_ID = os.getenv("HINDSIGHT_BANK_ID")
+
+def get_secret(name):
+    value = os.getenv(name)
+
+    if value:
+        return value
+
+    try:
+        return st.secrets[name]
+    except Exception:
+        return None
+
+
+API_KEY = get_secret("HINDSIGHT_API_KEY")
+BASE_URL = get_secret("HINDSIGHT_BASE_URL")
+BANK_ID = get_secret("HINDSIGHT_BANK_ID")
 
 
 def get_client():
     if not API_KEY:
-        raise ValueError("Hindsight API key is missing from .env")
+        raise ValueError("Hindsight API key is missing")
 
     if not BASE_URL or not BANK_ID:
-        raise ValueError("Hindsight URL or Bank ID is missing from .env")
+        raise ValueError("Hindsight URL or Bank ID is missing")
 
     return Hindsight(
         base_url=BASE_URL,
