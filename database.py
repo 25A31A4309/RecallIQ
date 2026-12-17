@@ -1,167 +1,123 @@
 
-import sqlite3
-from datetime import datetime
+import os
+import streamlit as st
+from dotenv import load_dotenv
+from supabase import create_client
+load_dotenv()
 
-DB_NAME = "recalliq.db"
+def get_config(name):
+    try:
+        return st.secrets.get(name, os.getenv(name))
+    except Exception:
+        return os.getenv(name)
 
 
 def get_connection():
-    return sqlite3.connect(DB_NAME)
+    url = get_config("SUPABASE_URL")
+    key = get_config("SUPABASE_SERVICE_ROLE_KEY")
+
+    if not url or not key:
+        raise ValueError("Supabase credentials are missing.")
+
+    return create_client(url, key)
 
 
 def initialize_database():
-    connection = get_connection()
+    client = get_connection()
+    client.table("customers").select("id").limit(1).execute()
+    client.table("follow_ups").select("id").limit(1).execute()
 
-    try:
-        # Existing follow-up table
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS follow_ups (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                customer_name TEXT NOT NULL,
-                task TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                status TEXT DEFAULT 'Pending'
-            )
-        """)
-
-        # New customer profile table
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS customers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                customer_name TEXT NOT NULL,
-                category TEXT NOT NULL,
-                details TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )
-        """)
-
-        connection.commit()
-
-    finally:
-        connection.close()
-
-
-# ---------------- CUSTOMER FUNCTIONS ----------------
 
 def save_customer_record(customer_name, category, details):
-    connection = get_connection()
-
-    try:
-        connection.execute("""
-            INSERT INTO customers
-            (customer_name, category, details, created_at)
-            VALUES (?, ?, ?, ?)
-        """, (
-            customer_name.strip(),
-            category,
-            details.strip(),
-            datetime.now().isoformat(timespec="seconds")
-        ))
-
-        connection.commit()
-
-    finally:
-        connection.close()
+    client = get_connection()
+    client.table("customers").insert({
+        "customer_name": customer_name.strip(),
+        "category": category,
+        "details": details.strip()
+    }).execute()
 
 
 def get_all_customers():
-    connection = get_connection()
+    client = get_connection()
+    result = (
+        client.table("customers")
+        .select("*")
+        .order("created_at", desc=True)
+        .execute()
+    )
 
-    try:
-        cursor = connection.execute("""
-            SELECT id, customer_name, category, details, created_at
-            FROM customers
-            ORDER BY created_at DESC
-        """)
-
-        return cursor.fetchall()
-
-    finally:
-        connection.close()
+    return [
+        (r["id"], r["customer_name"], r["category"],
+         r["details"], str(r["created_at"]))
+        for r in result.data
+    ]
 
 
 def search_customers(name):
-    connection = get_connection()
+    client = get_connection()
+    result = (
+        client.table("customers")
+        .select("*")
+        .ilike("customer_name", f"%{name}%")
+        .order("created_at", desc=True)
+        .execute()
+    )
 
-    try:
-        cursor = connection.execute("""
-            SELECT id, customer_name, category, details, created_at
-            FROM customers
-            WHERE customer_name LIKE ?
-            ORDER BY created_at DESC
-        """, (f"%{name}%",))
-
-        return cursor.fetchall()
-
-    finally:
-        connection.close()
+    return [
+        (r["id"], r["customer_name"], r["category"],
+         r["details"], str(r["created_at"]))
+        for r in result.data
+    ]
 
 
 def get_customer_records(customer_name):
-    connection = get_connection()
+    client = get_connection()
+    result = (
+        client.table("customers")
+        .select("*")
+        .ilike("customer_name", customer_name.strip())
+        .order("created_at", desc=True)
+        .execute()
+    )
 
-    try:
-        cursor = connection.execute("""
-            SELECT id, customer_name, category, details, created_at
-            FROM customers
-            WHERE customer_name = ? COLLATE NOCASE
-            ORDER BY created_at DESC
-        """, (customer_name.strip(),))
+    return [
+        (r["id"], r["customer_name"], r["category"],
+         r["details"], str(r["created_at"]))
+        for r in result.data
+    ]
 
-        return cursor.fetchall()
-
-    finally:
-        connection.close()
-
-
-# ---------------- FOLLOW-UP FUNCTIONS ----------------
 
 def add_follow_up(customer_name, task, due_date):
-    connection = get_connection()
-
-    try:
-        connection.execute("""
-            INSERT INTO follow_ups
-            (customer_name, task, due_date, status)
-            VALUES (?, ?, ?, 'Pending')
-        """, (customer_name, task, due_date))
-
-        connection.commit()
-
-    finally:
-        connection.close()
+    client = get_connection()
+    client.table("follow_ups").insert({
+        "customer_name": customer_name.strip(),
+        "task": task.strip(),
+        "due_date": str(due_date),
+        "status": "Pending"
+    }).execute()
 
 
 def get_all_follow_ups():
-    connection = get_connection()
+    client = get_connection()
+    result = (
+        client.table("follow_ups")
+        .select("*")
+        .order("due_date")
+        .execute()
+    )
 
-    try:
-        cursor = connection.execute("""
-            SELECT id, customer_name, task, due_date, status
-            FROM follow_ups
-            ORDER BY due_date ASC
-        """)
-
-        return cursor.fetchall()
-
-    finally:
-        connection.close()
+    return [
+        (r["id"], r["customer_name"], r["task"],
+         str(r["due_date"]), r["status"])
+        for r in result.data
+    ]
 
 
 def update_follow_up_status(task_id, new_status):
     if new_status not in ("Pending", "Completed"):
         raise ValueError("Invalid follow-up status")
 
-    connection = get_connection()
-
-    try:
-        connection.execute("""
-            UPDATE follow_ups
-            SET status = ?
-            WHERE id = ?
-        """, (new_status, task_id))
-
-        connection.commit()
-
-    finally:
-        connection.close()
+    client = get_connection()
+    client.table("follow_ups").update({
+        "status": new_status
+    }).eq("id", task_id).execute()
