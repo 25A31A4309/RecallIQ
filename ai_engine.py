@@ -54,6 +54,7 @@ Instructions:
         )
 
         return response.choices[0].message.content
-
-    except Exception as error:
-        return f"AI response failed: {error}"
+except Exception as error:
+    st.error(f"Groq Error: {type(error).__name__}: {error}")
+    st.exception(error)
+    return f"AI response failed: {type(error).__name__}: {error}"
