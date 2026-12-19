@@ -1,10 +1,10 @@
  RecallIQ – AI Business Memory Assistant
 
-An AI assistant that remembers what matters.**
+An AI assistant that remembers what matter
 
 RecallIQ is an AI-powered business memory assistant designed to help businesses save customer information, retrieve previous interactions and generate contextual answers using long-term AI memory.
 
-Built as part of **Hack with Hyderabad 4.0**.
+
 
  Live Demo
 
